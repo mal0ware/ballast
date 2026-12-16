@@ -85,6 +85,23 @@ The left table is Moreira and Muir's Table 1, Panel A: regress the managed facto
 
 The right table is Cederburg et al.'s Table 5, Panel A: a mean-variance investor (risk aversion 5, position capped at 5) estimates the scaling constant and the portfolio weights on an expanding window after 120 months of training. RMW and CMA are scored from 1973-08. "p, JK" is the Jobson-Korkie test the paper uses, which assumes independent normal returns. "p, bootstrap" is a studentised circular block bootstrap in the manner of Ledoit and Wolf (2008), with six-month blocks; it allows fat tails and serial dependence. The Holm p-value adjusts the bootstrap p-values for six tests. The certainty-equivalent (CER) gains are in `results/headline.md`.
 
+## Robustness check: other volatility estimators (2026-12-16)
+
+Every number above scales by last month's realized variance. `scripts/robustness.py` reruns the in-sample alpha and the real-time test on the extended sample with two other estimators, from the same files in `data/`. The six-month one averages the last six monthly realized variances. The EWMA one is an exponentially weighted average of squared daily returns with decay 0.94, read at each month end. Both are in `src/ballast/vol_estimators.py`. Each managed position still uses only data up to the end of the month before. The six-month and EWMA samples start five and six months later than the published one (in sample from 1927-01 and 1927-02 for the 1926 factors). Bootstrap draws: 4,999. Before costs. Full table: `results/robustness_vol_estimator.md`.
+
+| Factor | Last month: alpha (t) | Six months | EWMA | Last month: real-time gain [p] | Six months | EWMA |
+|---|---:|---:|---:|---:|---:|---:|
+| MKT | 4.51 (2.82)\* | 3.16 (1.95) | 3.36 (2.16) | -0.06 [0.53] | -0.10 [0.37] | -0.12 [0.31] |
+| SMB | -0.54 (-0.50) | -0.14 (-0.14) | -0.75 (-0.79) | -0.05 [0.53] | -0.05 [0.54] | -0.01 [0.88] |
+| HML | 1.57 (1.37) | 1.88 (1.65) | 1.83 (1.66) | -0.03 [0.71] | +0.03 [0.73] | -0.02 [0.81] |
+| MOM | 11.95 (6.56)\* | 11.89 (6.33)\* | 11.51 (6.27)\* | +0.40 [0.004]\* | +0.47 [0.001]\* | +0.40 [0.003]\* |
+| RMW | 2.79 (3.17)\* | 2.06 (2.40) | 2.38 (2.77)\* | +0.17 [0.34] | +0.09 [0.66] | +0.12 [0.54] |
+| CMA | 0.38 (0.61) | 0.84 (1.32) | 0.51 (0.81) | -0.03 [0.07] | -0.02 [0.74] | -0.03 [0.28] |
+
+A star marks a Holm-adjusted p below 0.05 across the six factors.
+
+Momentum holds up under both estimators, in sample and in real time. The market's alpha does not: with a six-month estimator it falls to 3.16% a year with t = 1.95, and with EWMA to 3.36% with t = 2.16, and neither survives the Holm correction. RMW keeps its starred alpha with EWMA and loses it with the six-month estimator (t = 2.40). So of the three significant in-sample alphas in the headline, only momentum's is robust to this choice. The slower estimators trade less: average monthly turnover falls from 0.74 to 0.16 for the market and from 0.90 to 0.22 for momentum with six months, which would lower the cost drag, but the after-cost tables were not rerun with them.
+
 ## The months nobody had seen
 
 Neither paper covers data after 2016. Over May 2015 to September 2026 (137 months), no managed factor has a significant in-sample alpha even before costs. Three of the six are negative, and momentum's falls to 3.31% a year (Newey-West t = 1.14).

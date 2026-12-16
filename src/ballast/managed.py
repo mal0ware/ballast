@@ -14,9 +14,10 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from ballast import vol_estimators
 from ballast._types import Array
 
-VarianceMethod = Literal["mm", "cowy"]
+VarianceMethod = Literal["mm", "cowy", "mm6", "cowy6", "ewma"]
 
 
 def realized_variance(daily: pd.Series, method: VarianceMethod = "mm") -> pd.Series:
@@ -28,11 +29,20 @@ def realized_variance(daily: pd.Series, method: VarianceMethod = "mm") -> pd.Ser
             deviations from the month's mean daily return. ``"cowy"`` is
             Cederburg et al.'s equation (4), ``22 / J`` times the sum of squared
             daily returns, where ``J`` is the number of trading days.
+            ``"mm6"``, ``"cowy6"`` and ``"ewma"`` are the alternatives in
+            :mod:`ballast.vol_estimators`, added for a robustness check; the
+            published tables use only ``"mm"`` and ``"cowy"``.
 
     Returns:
         One value per calendar month with at least two daily returns, indexed
         by monthly period.
     """
+    if method in ("mm6", "cowy6"):
+        return vol_estimators.six_month(
+            realized_variance(daily, "mm" if method == "mm6" else "cowy")
+        )
+    if method == "ewma":
+        return vol_estimators.ewma(daily)
     clean = daily.dropna()
     if not isinstance(clean.index, pd.DatetimeIndex):
         raise TypeError("daily returns need a DatetimeIndex")
