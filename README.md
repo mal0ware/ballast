@@ -100,7 +100,7 @@ Every number above scales by last month's realized variance. `scripts/robustness
 
 A star marks a Holm-adjusted p below 0.05 across the six factors.
 
-Momentum holds up under both estimators, in sample and in real time. The market's alpha does not: with a six-month estimator it falls to 3.16% a year with t = 1.95, and with EWMA to 3.36% with t = 2.16, and neither survives the Holm correction. RMW keeps its starred alpha with EWMA and loses it with the six-month estimator (t = 2.40). So of the three significant in-sample alphas in the headline, only momentum's is robust to this choice. The slower estimators trade less: average monthly turnover falls from 0.74 to 0.16 for the market and from 0.90 to 0.22 for momentum with six months, which would lower the cost drag, but the after-cost tables were not rerun with them.
+Momentum holds up under both estimators, in sample and in real time. The market's alpha stays at about 3.2% to 3.4% a year, with an unadjusted Newey-West t near 2 (1.95 with six months, 2.16 with EWMA), and loses only its Holm significance. RMW keeps its starred alpha with EWMA and loses it with the six-month estimator (t = 2.40). So of the three Holm-significant in-sample alphas in the headline, only momentum's keeps that status under both estimators. The slower estimators trade less: average monthly turnover falls from 0.74 to 0.16 for the market and from 0.90 to 0.22 for momentum with six months, which would lower the cost drag, but the after-cost tables were not rerun with them.
 
 ## The months nobody had seen
 
