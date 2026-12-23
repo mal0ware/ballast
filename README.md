@@ -1,16 +1,39 @@
 # Ballast
 
-Moreira and Muir (2017) found that scaling a factor by the inverse of last month's variance earns alpha. Cederburg et al. (2020) found that an investor could not have captured it in real time. This repository reproduces both from public data and asks what is left once the extra trading is paid for and the tests allow for fat tails and for testing six factors at once.
+Turn a strategy down when markets get rough. Does that still pay once you charge it for the extra trading? Mostly no. Momentum is the exception.
+
+The idea is from Moreira and Muir (2017): hold less of a factor after a volatile month and more after a calm one. Cederburg et al. (2020) answered that an investor could not have captured the gain in real time. I reproduced both on free data from the Ken French library, extended them to September 2026, and added trading costs and stricter tests.
+
+| Momentum, volatility managed | Result |
+|---|---:|
+| Extra return in sample, before costs | 11.95% a year (t = 6.56) |
+| Sharpe ratio gain in real time, before costs | +0.40 (p = 0.004) |
+| Same gain at 10 bps trading cost | +0.34 (p = 0.011, 0.067 after correcting for six factors) |
+| Cost that wipes out the real-time gain | 76 bps |
+
+![Alpha and real-time Sharpe-ratio gain at four cost levels](results/costs.png)
+
+Six factors, 1926 to 2026. Lighter bars are before costs, darker bars charge 10, 25 and 50 bps per unit of turnover.
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/) and Python 3.12.
+
+```
+git clone https://github.com/mal0ware/ballast
+cd ballast
+uv sync
+uv run python scripts/fetch_data.py
+uv run python scripts/reproduce.py
+```
+
+That rebuilds the main tables and figures in `results/` in one to three minutes on a desktop. Most of the time goes to the bootstrap (4,999 draws per test) and its size simulation. `scripts/robustness.py` rebuilds the volatility-estimator check below. `uv run python scripts/reproduce.py --fast` runs the same pipeline on seeded synthetic data with a smaller bootstrap, needs no download, and writes to a temporary folder. CI uses it.
 
 ## The result
 
 Before costs, the managed factor has a significant in-sample alpha for the market, momentum and profitability (RMW) over 1926 to 2026, with Newey-West t-statistics of 2.82, 6.56 and 3.17. All three survive a Holm correction across the six factors. Scaling trades a lot, though: the position moves by 0.53 to 0.90 of the factor's notional in an average month. At a cost of 10 basis points per unit of that turnover, momentum is the only factor whose alpha stays significant after the Holm correction. The market's alpha reaches zero at 50 bps and RMW's at 39 bps. Momentum's lasts to 112 bps.
 
 In real time, the strategy that can use the managed factor beats the plain factor for two of six: momentum (+0.40 Sharpe, block-bootstrap p = 0.004, Holm p = 0.024) and RMW (+0.17, p = 0.34). Only momentum's gain is significant. Charging both strategies for their own trading, momentum's gain is +0.34 at 10 bps (p = 0.011, Holm p = 0.067) and +0.27 at 25 bps (p = 0.047, Holm p = 0.24), and it reaches zero at 76 bps.
-
-![Alpha and real-time Sharpe-ratio gain at four cost levels](results/costs.png)
-
-Extended sample, 1926-08 to 2026-09 (real time from 1936-08). Bars are 95% intervals: Newey-West on the left, Jobson-Korkie on the right. Light blue is before costs; darker blues charge 10, 25 and 50 bps per unit of turnover.
 
 The main limit: the cost levels are not estimates of what it costs to trade any of these factors. They are round numbers, and the break-even column lets a reader apply their own estimate. A unit of a long-short factor is a dollar long and a dollar short, so 10 bps per unit is 5 bps on each dollar traded.
 
@@ -85,7 +108,7 @@ The left table is Moreira and Muir's Table 1, Panel A: regress the managed facto
 
 The right table is Cederburg et al.'s Table 5, Panel A: a mean-variance investor (risk aversion 5, position capped at 5) estimates the scaling constant and the portfolio weights on an expanding window after 120 months of training. RMW and CMA are scored from 1973-08. "p, JK" is the Jobson-Korkie test the paper uses, which assumes independent normal returns. "p, bootstrap" is a studentised circular block bootstrap in the manner of Ledoit and Wolf (2008), with six-month blocks; it allows fat tails and serial dependence. The Holm p-value adjusts the bootstrap p-values for six tests. The certainty-equivalent (CER) gains are in `results/headline.md`.
 
-## Robustness check: other volatility estimators (2026-12-16)
+## Robustness check: other volatility estimators
 
 Every number above scales by last month's realized variance. `scripts/robustness.py` reruns the in-sample alpha and the real-time test on the extended sample with two other estimators, from the same files in `data/`. The six-month one averages the last six monthly realized variances. The EWMA one is an exponentially weighted average of squared daily returns with decay 0.94, read at each month end. Both are in `src/ballast/vol_estimators.py`. Each managed position still uses only data up to the end of the month before. The six-month and EWMA samples start five and six months later than the published one (in sample from 1927-01 and 1927-02 for the 1926 factors). Bootstrap draws: 4,999. Before costs. Full table: `results/robustness_vol_estimator.md`.
 
@@ -100,23 +123,13 @@ Every number above scales by last month's realized variance. `scripts/robustness
 
 A star marks a Holm-adjusted p below 0.05 across the six factors.
 
-Momentum holds up under both estimators, in sample and in real time. The market's alpha stays at about 3.2% to 3.4% a year, with an unadjusted Newey-West t near 2 (1.95 with six months, 2.16 with EWMA), and loses only its Holm significance. RMW keeps its starred alpha with EWMA and loses it with the six-month estimator (t = 2.40). So of the three Holm-significant in-sample alphas in the headline, only momentum's keeps that status under both estimators. The slower estimators trade less: average monthly turnover falls from 0.74 to 0.16 for the market and from 0.90 to 0.22 for momentum with six months, which would lower the cost drag, but the after-cost tables were not rerun with them.
+Momentum holds up under both estimators, in sample and in real time. The market's alpha falls to 3.2% to 3.4% a year. Its Newey-West t is 1.95 with six months, just short of 5% even on its own, and 2.16 with EWMA. Neither survives the Holm correction. RMW keeps its starred alpha with EWMA and loses it with the six-month estimator (t = 2.40). So of the three Holm-significant in-sample alphas in the headline, only momentum's keeps that status under both estimators. The slower estimators trade less: average monthly turnover falls from 0.74 to 0.16 for the market and from 0.90 to 0.22 for momentum with six months, which would lower the cost drag, but the after-cost tables were not rerun with them.
 
 ## The months nobody had seen
 
 Neither paper covers data after 2016. Over May 2015 to September 2026 (137 months), no managed factor has a significant in-sample alpha even before costs. Three of the six are negative, and momentum's falls to 3.31% a year (Newey-West t = 1.14).
 
 In real time over January 2017 to September 2026 (117 months), momentum's gain is +0.13 (bootstrap p = 0.56). Two factors lose significantly on a single test: HML by 0.10 (Jobson-Korkie p = 0.017, bootstrap p = 0.042) and CMA by 0.02 (p = 0.045 and 0.035). Neither survives the Holm correction (0.21 for both). Both strategies have negative Sharpe ratios for HML and CMA in this window, with or without managing, and the CER differences are +0.06 and -0.02 with p-values near 0.9. Eleven years is too short to say the momentum result has gone, and it is no confirmation either.
-
-## How to reproduce
-
-```
-uv sync
-uv run python scripts/fetch_data.py
-uv run python scripts/reproduce.py
-```
-
-The last command rebuilds every table and figure in `results/` in one to three minutes on a desktop. Most of the time goes to the bootstrap (4,999 draws per test) and its size simulation. `uv run python scripts/reproduce.py --fast` runs the same pipeline on seeded synthetic data with a smaller bootstrap, needs no download, and writes to a temporary folder. CI uses it.
 
 ## What was built
 
@@ -176,7 +189,7 @@ The results here use files downloaded on 2026-11-23 (06:24 UTC). The last month 
 
 ## How it is tested
 
-`uv run pytest` runs 87 tests in a little over a minute.
+`uv run pytest` runs 95 tests. CI runs 92 of them and skips 3 that need the downloaded data.
 
 - The managed series has the same variance as the unmanaged one, for every factor and both variance definitions, to twelve digits.
 - No real-time quantity uses later data. The test replaces every return after June 1960 with noise and checks that every position and return up to June 1960, and the position for July 1960, is unchanged to the last bit. A companion test shows the full-sample `c` does move.
@@ -195,7 +208,8 @@ The results here use files downloaded on 2026-11-23 (06:24 UTC). The last month 
 ```
 src/ballast/           the code
 tests/                 maths tests first
-scripts/reproduce.py   one command rebuilds every figure and table
+scripts/reproduce.py   one command rebuilds the main figures and tables
+scripts/robustness.py  the volatility-estimator check
 scripts/fetch_data.py  downloads public data into data/ (never committed)
 results/               committed figures and small tables
 PAPER.md               citations, formulas, comparison with the sources
@@ -213,8 +227,6 @@ PAPER.md               citations, formulas, comparison with the sources
 - The post-sample window is 117 to 137 months, which is short for a Sharpe-ratio comparison.
 - Two of the papers were read as working papers, so table and equation numbers may differ from the journal versions.
 - This is research code. It is not investment advice and it does not trade.
-
-The name: ballast is weight a ship takes on or sheds to stay level.
 
 ## Licence
 
